@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>デスクワーク 腰痛予防 エルゴノミクスチェッカー</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@300;400;700&display=swap');
+  body { font-family: 'Noto Sans JP', sans-serif; background: #0f172a; }
+  .answer-btn { transition: all 0.15s; }
+  .answer-btn.selected-good { background: #14532d; border-color: #22c55e; color: #86efac; }
+  .answer-btn.selected-bad { background: #7f1d1d; border-color: #ef4444; color: #fca5a5; }
+  .answer-btn.selected-unknown { background: #1e3a5f; border-color: #3b82f6; color: #93c5fd; }
+  .score-bar { transition: width 1s ease; }
+</style>
+</head>
+<body class="text-white min-h-screen">
+<div class="max-w-xl mx-auto px-4 py-6">
+  <div class="text-center mb-6">
+    <h1 class="text-2xl font-bold text-red-300">💺 エルゴノミクスチェッカー</h1>
+    <p class="text-gray-400 text-xs mt-1">デスクワーク環境の腰痛リスクを診断</p>
+  </div>
+
+  <!-- Screen: Checklist -->
+  <div id="screen-check">
+    <div class="space-y-4" id="check-list"></div>
+
+    <div class="mt-6 bg-gray-800 rounded-xl p-3 flex justify-between items-center">
+      <span class="text-gray-400 text-sm">回答済み: <span id="answered-count" class="text-white font-bold">0</span> / 10</span>
+      <button id="btn-check-result" class="bg-red-600 hover:bg-red-500 disabled:opacity-40 disabled:cursor-not-allowed text-white font-bold px-6 py-2 rounded-xl text-sm transition-colors" disabled aria-label="診断結果を見る">
+        診断結果を見る
+      </button>
+    </div>
+  </div>
+
+  <!-- Screen: Result -->
+  <div id="screen-result" class="hidden">
+    <!-- Score -->
+    <div id="score-card" class="rounded-2xl p-5 mb-5 text-center"></div>
+
+    <!-- Issues -->
+    <div id="issues-card" class="bg-gray-800 rounded-2xl p-5 mb-5">
+      <h3 class="font-bold text-orange-200 mb-3">⚠️ 改善が必要な項目</h3>
+      <div id="issues-list" class="space-y-3"></div>
+      <div id="no-issues" class="hidden text-green-400 text-center py-2">問題なし！完璧な環境です 🎉</div>
+    </div>
+
+    <!-- Stretches -->
+    <div class="bg-gray-800 rounded-2xl p-5 mb-5">
+      <h3 class="font-bold text-blue-200 mb-4">🤸 推奨ストレッチ 3種</h3>
+      <div id="stretch-list" class="space-y-3"></div>
+    </div>
+
+    <button id="btn-retry" class="w-full bg-gray-700 hover:bg-gray-600 text-gray-300 py-3 rounded-xl text-sm transition-colors" aria-label="もう一度チェックする">
+      ↩ もう一度チェックする
+    </button>
+  </div>
+</div>
+
+<script>
+const CHECK_ITEMS = [
+  {
+    id: 'monitor_height',
+    label: 'モニターの高さが目の高さか少し下',
+    icon: '🖥️',
+    badGuidance: 'モニタートップが目線の高さになるよう調整。低すぎると首が前傾し、高すぎると首が後傾します。推奨: 目線より0〜10cm下。',
+    badValue: 15,
+  },
+  {
+    id: 'monitor_distance',
+    label: 'モニターまでの距離が50〜70cm',
+    icon: '📐',
+    badGuidance: '腕を伸ばしてモニターに手が届く距離（50〜70cm）が理想。近すぎると眼精疲労と姿勢の崩れを招きます。',
+    badValue: 10,
+  },
+  {
+    id: 'chair_depth',
+    label: '椅子の深さを最大限使って座っている',
+    icon: '🪑',
+    badGuidance: '椅子の背もたれに骨盤・腰全体を密着させて座ること。浅く腰掛けると腰椎への負担が2〜3倍になります。',
+    badValue: 20,
+  },
+  {
+    id: 'elbow_angle',
+    label: 'キーボード操作時に肘の角度が90〜100°',
+    icon: '✋',
+    badGuidance: '肘の高さと机の高さを合わせ、肘が90〜100°になるよう調整。高すぎると肩が上がり、低すぎると猫背の原因に。',
+    badValue: 12,
+  },
+  {
+    id: 'foot_position',
+    label: '足裏が床かフットレストにしっかり着いている',
+    icon: '👣',
+    badGuidance: 'かかとからつま先まで足裏全体が床に接地していること。足が浮いていると腰への負担が増加。フットレスト活用を推奨。',
+    badValue: 10,
+  },
+  {
+    id: 'back_support',
+    label: '腰部（ランバー部）がサポートされている',
+    icon: '🔒',
+    badGuidance: '腰の自然なS字カーブを保てるよう、ランバーサポートクッションを活用。腰と背もたれの間に隙間がないようにしましょう。',
+    badValue: 20,
+  },
+  {
+    id: 'neck_angle',
+    label: '首が前傾せずに垂直に保たれている',
+    icon: '🦒',
+    badGuidance: '耳の穴が肩の真上にくる位置が理想。首が15°前傾するごとに首への負担は約2倍増加します（テキストネック）。',
+    badValue: 15,
+  },
+  {
+    id: 'lighting',
+    label: '画面のちらつきや反射（グレア）がない',
+    icon: '💡',
+    badGuidance: '画面への光の反射は目の緊張を高め、姿勢の崩れを誘発します。アンチグレアフィルターや画面位置の調整が有効。',
+    badValue: 5,
+  },
+  {
+    id: 'break_habit',
+    label: '1時間に一度は立ち上がるか伸びをしている',
+    icon: '⏰',
+    badGuidance: '静止姿勢の維持は腰椎の圧力を高め続けます。20-20-20ルール（20分おきに20秒の休憩）が推奨されています。',
+    badValue: 8,
+  },
+  {
+    id: 'wrist_position',
+    label: '手首が中立位（曲がらず真っすぐ）でタイピング',
+    icon: '⌨️',
+    badGuidance: '手首が反り上がった状態（背屈）でタイピングすると腱鞘炎・手根管症候群のリスクが高まります。リストレストの活用を検討。',
+    badValue: 5,
+  },
+];
+
+const STRETCHES = [
+  {
+    name:'腰回しストレッチ',
+    icon:'🔄',
+    desc:'椅子に座ったまま腰を大きくゆっくり回す。前後左右に腰を動かし、腰椎周辺の血流を改善。左右各5回ずつ。',
+    timing:'毎時間',
+  },
+  {
+    name:'首・肩のリリース',
+    icon:'💆',
+    desc:'右手を頭の左側に当てて右に倒す。15秒キープ後に反対側も。首の側面の筋肉をゆっくりほぐす。',
+    timing:'2時間おき',
+  },
+  {
+    name:'胸郭オープン',
+    icon:'🦅',
+    desc:'両手を後頭部で組み、肘を開いて胸を天井に向けて開く。長時間の前傾姿勢で固まった胸筋を解放する。',
+    timing:'毎時間',
+  },
+];
+
+let answers = {}; // id -> 'good' | 'bad' | 'unknown'
+
+function buildChecklist() {
+  const list = document.getElementById('check-list');
+  list.innerHTML = '';
+  CHECK_ITEMS.forEach(item => {
+    const div = document.createElement('div');
+    div.className = 'bg-gray-800 rounded-xl p-4';
+    div.innerHTML = `
+      <div class="flex items-start gap-3 mb-3">
+        <span class="text-2xl">${item.icon}</span>
+        <p class="text-sm text-gray-200 flex-1">${item.label}</p>
+      </div>
+      <div class="flex gap-2" role="group" aria-label="${item.label}の回答">
+        <button class="answer-btn flex-1 py-2 px-3 rounded-lg border border-gray-600 text-gray-400 text-xs font-medium"
+                data-id="${item.id}" data-ans="good" aria-label="良い">
+          ✅ 良い
+        </button>
+        <button class="answer-btn flex-1 py-2 px-3 rounded-lg border border-gray-600 text-gray-400 text-xs font-medium"
+                data-id="${item.id}" data-ans="bad" aria-label="改善が必要">
+          ⚠️ 改善必要
+        </button>
+        <button class="answer-btn flex-1 py-2 px-3 rounded-lg border border-gray-600 text-gray-400 text-xs font-medium"
+                data-id="${item.id}" data-ans="unknown" aria-label="分からない">
+          ❓ 不明
+        </button>
+      </div>
+    `;
+    list.appendChild(div);
+  });
+
+  list.addEventListener('click', e => {
+    const btn = e.target.closest('.answer-btn');
+    if (!btn) return;
+    const id = btn.dataset.id;
+    const ans = btn.dataset.ans;
+
+    // Clear previous selection for this item
+    list.querySelectorAll(`[data-id="${id}"]`).forEach(b => {
+      b.classList.remove('selected-good','selected-bad','selected-unknown');
+    });
+
+    btn.classList.add(`selected-${ans}`);
+    answers[id] = ans;
+
+    document.getElementById('answered-count').textContent = Object.keys(answers).length;
+    document.getElementById('btn-check-result').disabled = Object.keys(answers).length < 10;
+  });
+}
+
+function calcScore() {
+  let score = 100;
+  CHECK_ITEMS.forEach(item => {
+    const ans = answers[item.id];
+    if (ans === 'bad') score -= item.badValue;
+    else if (ans === 'unknown') score -= item.badValue * 0.5;
+  });
+  return Math.max(0, Math.round(score));
+}
+
+function showResult() {
+  document.getElementById('screen-check').classList.add('hidden');
+  document.getElementById('screen-result').classList.remove('hidden');
+
+  const score = calcScore();
+  const scoreCard = document.getElementById('score-card');
+  let riskLevel, riskColor, riskBg, riskMsg;
+
+  if (score >= 80) {
+    riskLevel = '低リスク'; riskColor = 'text-green-300'; riskBg = 'bg-green-900/30';
+    riskMsg = '素晴らしい環境です！この状態を維持しましょう。';
+  } else if (score >= 60) {
+    riskLevel = '中リスク'; riskColor = 'text-yellow-300'; riskBg = 'bg-yellow-900/30';
+    riskMsg = '一部の改善で快適な環境になります。';
+  } else if (score >= 40) {
+    riskLevel = '高リスク'; riskColor = 'text-orange-300'; riskBg = 'bg-orange-900/30';
+    riskMsg = '複数の問題があります。優先度の高い項目から改善を。';
+  } else {
+    riskLevel = '非常に高いリスク'; riskColor = 'text-red-300'; riskBg = 'bg-red-900/30';
+    riskMsg = '腰痛・眼精疲労のリスクが高い状態です。早急な改善を推奨します。';
+  }
+
+  scoreCard.className = `rounded-2xl p-5 mb-5 text-center ${riskBg}`;
+  scoreCard.innerHTML = `
+    <div class="text-6xl font-bold ${riskColor} mb-2">${score}</div>
+    <div class="text-gray-300 text-lg mb-1">腰痛リスクスコア（0-100）</div>
+    <div class="${riskColor} font-bold text-xl mb-3">${riskLevel}</div>
+    <div class="w-full bg-gray-700 rounded-full h-3 mb-3">
+      <div class="score-bar h-3 rounded-full ${score >= 80 ? 'bg-green-500' : score >= 60 ? 'bg-yellow-500' : score >= 40 ? 'bg-orange-500' : 'bg-red-500'}" style="width:${score}%"></div>
+    </div>
+    <p class="text-gray-400 text-sm">${riskMsg}</p>
+  `;
+
+  // Issues
+  const badItems = CHECK_ITEMS.filter(item => answers[item.id] === 'bad' || answers[item.id] === 'unknown');
+  const issuesList = document.getElementById('issues-list');
+  const noIssues = document.getElementById('no-issues');
+  issuesList.innerHTML = '';
+
+  if (badItems.length === 0) {
+    noIssues.classList.remove('hidden');
+  } else {
+    noIssues.classList.add('hidden');
+    badItems.forEach(item => {
+      const isUnknown = answers[item.id] === 'unknown';
+      const div = document.createElement('div');
+      div.className = 'bg-gray-700 rounded-xl p-3';
+      div.innerHTML = `
+        <div class="flex items-center gap-2 mb-2">
+          <span>${item.icon}</span>
+          <span class="text-sm font-medium ${isUnknown ? 'text-blue-300' : 'text-orange-300'}">${item.label}</span>
+          ${isUnknown ? '<span class="text-xs bg-blue-900/50 text-blue-400 px-1.5 rounded-full ml-auto">不明</span>' : ''}
+        </div>
+        <p class="text-xs text-gray-400">${item.badGuidance}</p>
+      `;
+      issuesList.appendChild(div);
+    });
+  }
+
+  // Stretches
+  const stretchList = document.getElementById('stretch-list');
+  stretchList.innerHTML = '';
+  STRETCHES.forEach(s => {
+    const div = document.createElement('div');
+    div.className = 'flex gap-3 bg-gray-700 rounded-xl p-3';
+    div.innerHTML = `
+      <span class="text-2xl">${s.icon}</span>
+      <div class="flex-1">
+        <div class="flex items-center gap-2 mb-1">
+          <span class="font-medium text-sm">${s.name}</span>
+          <span class="text-xs bg-blue-900/50 text-blue-300 px-2 rounded-full">${s.timing}</span>
+        </div>
+        <p class="text-xs text-gray-400">${s.desc}</p>
+      </div>
+    `;
+    stretchList.appendChild(div);
+  });
+
+  document.getElementById('screen-result').scrollIntoView({ behavior: 'smooth' });
+}
+
+document.getElementById('btn-check-result').addEventListener('click', showResult);
+document.getElementById('btn-retry').addEventListener('click', () => {
+  answers = {};
+  document.getElementById('screen-result').classList.add('hidden');
+  document.getElementById('screen-check').classList.remove('hidden');
+  document.getElementById('answered-count').textContent = '0';
+  document.getElementById('btn-check-result').disabled = true;
+  buildChecklist();
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+});
+
+buildChecklist();
+</script>
+</body>
+</html>
